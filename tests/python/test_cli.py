@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import tomllib
@@ -47,6 +48,7 @@ def test_help_lists_every_command_and_the_environment() -> None:
         assert var in text, var
     assert "Quick start" in text and "Examples" in text
     assert "./mojo-dllm run" in text and "./mojo-dllm doctor" in text and "./mojo-dllm setup" in text
+    assert "  doctor [--json]" in text
     assert "inspect" in text and "tokenize" in text
     assert "--version" in text
 
@@ -164,6 +166,18 @@ def test_doctor_rejects_a_stray_word(
     assert cli.main(["doctor", "now"]) == 2
     out, err = capsys.readouterr()
     assert err.startswith("error:") and "unexpected argument 'now'" in err
+    assert "Usage: ./mojo-dllm doctor [--json]" in err
+    assert out == ""
+
+
+@pytest.mark.parametrize("arg", ["--jsonx", "--json=1", "--json-"])
+def test_doctor_json_is_matched_whole_not_by_prefix(
+    arg: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _forbid_probes(monkeypatch)
+    assert cli.main(["doctor", arg]) == 2
+    out, err = capsys.readouterr()
+    assert f"unknown option {arg} for doctor" in err
     assert out == ""
 
 
@@ -178,6 +192,27 @@ def test_doctor_still_runs_without_arguments(
     # passing because doctor never ran.
     monkeypatch.setattr(cli, "real_probes", lambda: make_probes(glibc="2.31"))
     assert cli.main(["doctor"]) == 1
+
+
+def test_doctor_json_prints_one_json_document(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "real_probes", make_probes)
+    assert cli.main(["doctor", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    monkeypatch.setattr(cli, "real_probes", lambda: make_probes(glibc="2.31"))
+    assert cli.main(["doctor", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["ok"] is False
+
+
+def test_doctor_json_still_rejects_other_arguments(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _forbid_probes(monkeypatch)
+    assert cli.main(["doctor", "--json", "--jsno"]) == 2
+    out, err = capsys.readouterr()
+    assert err.startswith("error:") and "Usage: ./mojo-dllm doctor [--json]" in err
+    assert out == ""
 
 
 def test_doctor_help_still_wins(

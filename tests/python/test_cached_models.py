@@ -14,7 +14,7 @@ OLD_MTIME, NEW_MTIME = 1_000_000_000, 1_700_000_000
 
 
 def _snapshot(cache: Path, repo: str, rev: str, name: str, mtime: float, content: bytes = b"12345") -> Path:
-    # Copied from test_hub_cache.py.
+    # Copied from _snapshot in test_hub_cache.py:18; change both together.
     owner, _, model = repo.partition("/")
     snap = cache / f"models--{owner}--{model}" / "snapshots" / rev
     blob = cache / f"models--{owner}--{model}" / "blobs" / f"blob-{rev}-{name}"
@@ -81,3 +81,21 @@ def test_list_cached_reports_which_files_were_verified(tmp_path: Path, store: Ve
     verified = {m.filename: m.verified for m in list_cached(Hub(tmp_path, offline=True), store)}
 
     assert verified == {"m.Q4_K_M.gguf": True, "m.Q6_K.gguf": False}
+
+
+class _RemoteListingHub(Hub):
+    """An online hub: list_files names what the remote repo holds, cached or not. No network is used."""
+
+    def __init__(self, cache_dir: Path, remote: dict[str, int]) -> None:
+        super().__init__(cache_dir, offline=False)
+        self.remote = remote
+
+    def list_files(self, repo: str) -> dict[str, int]:
+        return dict(self.remote)
+
+
+def test_list_cached_leaves_out_a_listed_file_that_is_not_in_the_cache(tmp_path: Path, store: VerifiedStore) -> None:
+    cached = _snapshot(tmp_path, "o/r", "rev1", "m.Q4_K_M.gguf", OLD_MTIME)
+    hub = _RemoteListingHub(tmp_path, {"m.Q4_K_M.gguf": 5, "m.Q8_0.gguf": 9})
+
+    assert [(m.filename, m.path) for m in list_cached(hub, store)] == [("m.Q4_K_M.gguf", cached)]

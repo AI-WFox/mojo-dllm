@@ -6,6 +6,12 @@ semantic versioning (0.y: minor bumps may break things).
 
 ## [Unreleased]
 
+### Added
+
+- The launcher lists the GGUF files in the Hugging Face cache: `cached_repos` names the model repos there, `quant_of`
+  reads the quant from a file name, and `list_cached` pairs each file with its size, quant and whether its sha256 was
+  checked. No command prints the list yet (issue #103).
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
@@ -35,9 +41,8 @@ semantic versioning (0.y: minor bumps may break things).
 - `./mojo-dllm run --prompt-file PATH` passes the prompt file to the binary (issue #125); `-` reads standard input. A
   prompt word together with `--prompt-file` is a usage error, and a missing file or a directory stops the launcher
   before it builds the binary or downloads a model.
-- The launcher lists the GGUF files in the Hugging Face cache: `cached_repos` names the model repos there, `quant_of`
-  reads the quant from a file name, and `list_cached` pairs each file with its size, quant and whether its sha256 was
-  checked. No command prints the list yet (issue #103).
+- `tests/test_cli.mojo` checks the synopsis block at the top of `docs/cli.md` against each command's declared flags,
+  so a flag added to `tokenize`, `inspect` or `logits` fails the tests until the synopsis names it (issue #100).
 
 ### Fixed
 
